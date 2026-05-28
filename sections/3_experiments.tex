@@ -1,5 +1,3 @@
-\usetikzlibrary{arrows.meta, positioning, fit, backgrounds, decorations.pathreplacing}
- 
 \definecolor{darkblue}{RGB}{20,60,120}
 \definecolor{imgcolor}{RGB}{220,235,255}
 \definecolor{txtcolor}{RGB}{255,235,220}
@@ -13,12 +11,12 @@ To evaluate our method, we train three models with identical architectures using
 \begin{itemize}
     \item $\mathcal{L}_{\text{MoLeJEPA}}$ steered towards isotropic Gaussian
     \item $\mathcal{L}_{\text{MoLeJEPA}}$ steered towards isotropic Laplace
-    \item InfoNCE
+    \item InfoNCE as a baseline
 \end{itemize}
-Figure 1 illustrates the specific model architecture. For iteration speed, we used the smallest possible combination of encoders such that training time was not prohibitive. 
+Figure 1 illustrates the specific model architecture. For iteration speed, we used the smallest possible combination of encoders such that training time was not prohibitive. For the purpose of these experiments, $f_\theta$ is a pre-trained \href{https://huggingface.co/WinKawaks/vit-small-patch16-224}{\texttt{WinKawaks/vit-small-patch16-224}} composed with a projection $P_f: \mathbb{R}^{384} \to \mathbb{R}^{768}$, and $g_\phi$ is a pre-trained \href{https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2}{sentence-transformers/all-MiniLM-L6-v2} sentence transformer composed with a projection $P_g: \mathbb{R}^{384} \to \mathbb{R}^{768}$. For the InfoNCE model, we freeze the image encoder to match the setup of the contrastive model VL-JEPA \citep{chen2026vljepajointembeddingpredictive}. Note that in \cite{chen2026vljepajointembeddingpredictive}, the inputs to InfoNCE are $h_\psi(f_\theta(\mathbf{X}))$ and $g_\phi(\mathbf{Y})$. In our implementation, the inputs are $f_\theta(\mathbf{X})$ and $g_\phi(\mathbf{Y})$ resulting from a bug in the code. This renders our baseline more like CLIP \citep{radford2021learningtransferablevisualmodels}, but in principle the comparison is still valid. Finally, the predictor $h_\psi$ is a shallow 2-layer MLP.
 \begin{figure}[H]
   \centering
-  \resizebox{0.95\textwidth}{!}{%
+  \resizebox{0.9\textwidth}{!}{%
   \begin{tikzpicture}[
     %% base styles
     box/.style={
@@ -98,7 +96,7 @@ Figure 1 illustrates the specific model architecture. For iteration speed, we us
     \draw[sigarr] (genc.south) -- (sigr_txt.north);
 
     %% ── INFONCE DASHED ARROWS ───────────────────────────────────────────────────
-    \draw[infoncedarr] (zhat.south) to[out=270, in=120] (infonce.north west);
+    \draw[infoncedarr] (zv.south) to[out=270, in=120] (infonce.north west);
     \draw[infoncedarr] (zt.south)   to[out=270, in=60]  (infonce.north east);
 
     %% ── TOTAL LOSS BRACE LABEL ──────────────────────────────────────────────────
@@ -124,4 +122,29 @@ Figure 1 illustrates the specific model architecture. For iteration speed, we us
     \end{tikzpicture}%
   }
   \caption{MoLeJEPA architecture.}
+\end{figure}
+We train all models on the first 2 million examples of DataComp 1B \citep{gadre2023datacompsearchgenerationmultimodal}. All validation statistics were calculated on a further held-out set of 800,000 samples from DataComp.
+\begin{figure}[H]
+    \centering
+    \begin{minipage}{0.6\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/train_curve.png}
+    \end{minipage}
+    \begin{minipage}{0.35\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/norm_curve.png}
+    \end{minipage}
+    \caption{\textbf{Left:} train and validation loss curves for all three models. Non-contrastive model losses are decomposed into MSE and SIGReg components. \textbf{Right:} Average $\ell_2$ norm of image and text embeddings over validation samples.}
+\end{figure}
+One interesting takeaway from the loss curves in figure 2 is that the starting SIGReg error for text embeddings is significantly higher than the analogous error for image embeddings. As a result, in our experiments we use $\lambda_{\text{image}} = 0.05$ and $\lambda_{\text{text}} = 0.5$ in order to more aggressively push text embeddings toward the target distribution. The right-hand-side plot in figure 2 is empirical evidence that SIGReg is doing its job. Note that for an isotropic Gaussian $\mathbf{z} \sim \mathcal{N}(0, I_d)$, we have
+\[
+    \E{\mathbf{z}}{\|\mathbf{z}\|} = \sqrt{2}\frac{\Gamma\left(\frac{d + 1}{2}\right)}{\Gamma\left(\frac{d}{2}\right)} \approx 27.7
+\]
+With each epoch, the average $\ell_2$ norm of validation embeddings for the Gaussian MoLeJEPA are indeed moving toward this number, indicating that the target population distributions are being achieved.
+
+To assess representation quality, we evaluate the test accuracy of linear probes trained on CIFAR-100 \citep{Krizhevsky09learningmultiple} and AG News \citep{Zhang2015CharacterlevelCN} using learned image and text embeddings, respectively.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figures/probe_results.png}
+    \caption{Linear probe accuracy using learned embeddings.}
 \end{figure}
