@@ -146,5 +146,23 @@ To assess representation quality, we evaluate the test accuracy of linear probes
 \begin{figure}[H]
     \centering
     \includegraphics[width=\textwidth]{figures/probe_results.png}
-    \caption{Linear probe accuracy using learned embeddings.}
+    \caption{Linear probe accuracy using learned embeddings. ``full'' represents probes trained on the composition $P_f \circ f_\theta$ and $P_g \circ f_\phi$. ``backbone'' represents probes trained on $f_\theta$ and $g\phi$. ``baseline'' represents probes trained on the base encoders before any JEPA training.}
 \end{figure}
+Focusing first on the CIFAR-100 results, both MoLeJEPAs outperform the contrastive model on test accuracy, and provide meaningful improvements in accuracy over the base embeddings. Interestingly, the exact opposite holds in the AG news evaluation of the text embeddings. Not only does the contrastive model outperform both MoLeJEPAs; the probes trained on their embeddings degrade performance of probes trained on the base embeddings. It is likely a side-effect of the MSE objective: in order to make the text embeddings more predictable, the model settles for a ``worse" representation. Note further that in either case -- image or text -- Gaussian MoLeJEPA linear probes are comparable in quality to Laplace MoLeJEPA linear probes.
+
+Finally, we evaluate retrieval performance on Flickr30k \citep{plummer2016flickr30kentitiescollectingregiontophrase}. For each model, we report top 1, 5, and 10 scores for both image-to-text and text-to-image retrieval.
+\begin{table}[ht]
+    \centering
+\begin{tabularx}{\textwidth}{l X X X X X X}
+\toprule
+ & \multicolumn{3}{c}{Image to Text} & \multicolumn{3}{c}{Text to Image} \\
+ & R@1 & R@5 & R@10 & R@1 & R@5 & R@10 \\
+\midrule
+Contrastive Model & \textbf{0.555} & \textbf{0.815} & \textbf{0.890} & \textbf{0.144} & \textbf{0.220} & \textbf{0.251} \\
+MoLeJEPA (Gaussian) & 0.115 & 0.365 & 0.475 & 0.053 & 0.138 & 0.194 \\
+MoLeJEPA (Laplace) & 0.150 & 0.355 & 0.465 & 0.056 & 0.127 & 0.187 \\
+\bottomrule
+\end{tabularx}
+\caption{Recall scores on image-to-text and text-to-image retrieval tasks.}
+\end{table}
+The contrastive model is the clear winner in both image-to-text and text-to-image settings, though it is worth pointing out the sharp drop in retrieval performance in the text-to-image setting. In a way, it makes sense that the contrastive model outperforms on this task, as InfoNCE naturally lends itself to solving retrieval problems. On the other hand, it is difficult to diagnose the underperformance of MoLeJEPA models. One potential reason is that, as is evident in the validation SIGReg curves, the model has not yet learned the correct population distribution for its embeddings.
