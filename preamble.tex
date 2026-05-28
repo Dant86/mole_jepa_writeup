@@ -22,6 +22,9 @@
 
 %% OPTION 2 - MathDesign Math + Bitstream Charter + ParaType Sans
 
+% Load amssymb BEFORE mathdesign to avoid \circledS conflict
+\usepackage{amssymb}
+
 % Import MathDesign (this brings along Bitstream Charter)
 % http://www.ctan.org/tex-archive/fonts/mathdesign/
 \usepackage[bitstream-charter]{mathdesign}
@@ -109,6 +112,7 @@
 \renewcommand{\labelitemi}{{\color{black!67}\textbullet}}
 
 % FIGURES
+\usepackage{float}
 \usepackage{graphicx}
 \usepackage{wrapfig}
 \usepackage[labelfont=bf,font=footnotesize,width=.9\textwidth]{caption}
@@ -177,3 +181,6 @@
 % DRAFT COMMENTS (switch to nocommenting for production)
 \input{preamble/commenting}
 % \input{preamble/nocommenting}
+
+\usepackage{tikz}
+\usepackage{amsmath}

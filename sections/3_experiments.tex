@@ -1,0 +1,127 @@
+\usetikzlibrary{arrows.meta, positioning, fit, backgrounds, decorations.pathreplacing}
+ 
+\definecolor{darkblue}{RGB}{20,60,120}
+\definecolor{imgcolor}{RGB}{220,235,255}
+\definecolor{txtcolor}{RGB}{255,235,220}
+\definecolor{predcolor}{RGB}{220,255,230}
+\definecolor{losscolor}{RGB}{245,245,255}
+\definecolor{sigrcolor}{RGB}{240,225,255}
+\definecolor{arrowgray}{RGB}{80,80,100}
+\definecolor{dashed1}{RGB}{180,60,60}
+
+To evaluate our method, we train three models with identical architectures using different objectives:
+\begin{itemize}
+    \item $\mathcal{L}_{\text{MoLeJEPA}}$ steered towards isotropic Gaussian
+    \item $\mathcal{L}_{\text{MoLeJEPA}}$ steered towards isotropic Laplace
+    \item InfoNCE
+\end{itemize}
+Figure 1 illustrates the specific model architecture. For iteration speed, we used the smallest possible combination of encoders such that training time was not prohibitive. 
+\begin{figure}[H]
+  \centering
+  \resizebox{0.95\textwidth}{!}{%
+  \begin{tikzpicture}[
+    %% base styles
+    box/.style={
+        rectangle, rounded corners=5pt,
+        minimum width=2.0cm, minimum height=0.85cm,
+        text centered, font=\small\bfseries,
+        draw=darkblue, line width=0.8pt
+    },
+    encoder/.style={box, minimum width=2.2cm},
+    pred/.style={box, fill=predcolor, minimum width=2.2cm},
+    lossbox/.style={box, fill=losscolor, minimum width=2.4cm, minimum height=0.85cm, font=\small},
+    sigrbox/.style={box, fill=sigrcolor, minimum width=1.9cm, minimum height=0.75cm, font=\scriptsize\bfseries},
+    datanode/.style={font=\small\itshape, text=darkblue},
+    embnode/.style={font=\scriptsize, text=arrowgray},
+    %% arrows
+    arr/.style={-{Stealth[length=5pt,width=4pt]}, line width=1.0pt, color=arrowgray},
+    darr/.style={-{Stealth[length=5pt,width=4pt]}, line width=1.0pt, color=green!50!black},
+    infoncedarr/.style={-{Stealth[length=5pt,width=4pt]}, line width=1.0pt,
+        color=dashed1, dashed, dash pattern=on 4pt off 2pt},
+    sigarr/.style={-{Stealth[length=4pt,width=3pt]}, line width=0.8pt,
+        color=purple!60!black, dashed, dash pattern=on 3pt off 2pt},
+    node distance=0.6cm and 1.1cm,
+    ]
+
+    %% ── INPUT NODES ─────────────────────────────────────────────────────────────
+    \node[datanode] (img_in) {Image $\mathbf{x}$};
+    \node[datanode, below=2.4cm of img_in] (txt_in) {Text $\mathbf{y}$};
+
+    %% ── ENCODERS ────────────────────────────────────────────────────────────────
+    \node[encoder, fill=imgcolor, right=1.0cm of img_in] (fenc)
+    {\shortstack{$f_\theta$\\[-1pt]\scriptsize ViT}};
+    \node[encoder, fill=txtcolor, right=1.0cm of txt_in] (genc)
+    {\shortstack{$g_\phi$\\[-1pt]\scriptsize LM}};
+
+    %% ── EMBEDDING LABELS ────────────────────────────────────────────────────────
+    \node[embnode, right=0.7cm of fenc] (zv) {$f_\theta(\mathbf{x})\!\in\!\mathbb{R}^d$};
+    \node[embnode, right=0.7cm of genc] (zt) {$g_\phi(\mathbf{y})\!\in\!\mathbb{R}^d$};
+
+    %% ── PREDICTOR ───────────────────────────────────────────────────────────────
+    \node[pred, right=0.7cm of zv] (hmlp)
+    {\shortstack{$h_\psi$\\[-1pt]\scriptsize MLP}};
+    \node[embnode, right=0.7cm of hmlp] (zhat) {$h_\psi(f_\theta(\mathbf{x}))\!\in\!\mathbb{R}^d$};
+
+    %% ── MOLEJEPA LOSS (MSE) ─────────────────────────────────────────────────────
+    \node[lossbox, fill=green!10, draw=green!60!black,
+        right=0.7cm of zhat, yshift=-1.1cm] (mse)
+    {\shortstack{MSE\\[-1pt]\scriptsize $\mathcal{L}_\mathrm{MSE}$}};
+
+    %% ── SIGREG BOXES ────────────────────────────────────────────────────────────
+    \node[sigrbox, draw=purple!70!black,
+        below=0.55cm of fenc] (sigr_img)
+    {\shortstack{SIGReg\\[-1pt]$\mathcal{L}_\mathrm{SIGReg}^\text{img}$}};
+
+    \node[sigrbox, draw=purple!70!black,
+        below=0.55cm of genc] (sigr_txt)
+    {\shortstack{SIGReg\\[-1pt]$\mathcal{L}_\mathrm{SIGReg}^\text{txt}$}};
+
+    %% ── INFONCE LOSS ────────────────────────────────────────────────────────────
+    \node[lossbox, fill=red!8, draw=dashed1, line width=0.9pt,
+        below=2.1cm of mse] (infonce)
+    {\shortstack{InfoNCE\\[-1pt]\scriptsize $\mathcal{L}_\mathrm{NCE}$}};
+
+    %% ── FORWARD ARROWS ──────────────────────────────────────────────────────────
+    \draw[arr] (img_in) -- (fenc);
+    \draw[arr] (txt_in) -- (genc);
+    \draw[arr] (fenc)   -- (zv);
+    \draw[arr] (genc)   -- (zt);
+    \draw[arr] (zv)     -- (hmlp);
+    \draw[arr] (hmlp)   -- (zhat);
+
+    %% ── MSE LOSS ARROWS ─────────────────────────────────────────────────────────
+    \draw[darr] (zhat.east) to[out=0, in=100] (mse.north);
+    \draw[darr] (zt.east)   to[out=0, in=160] (mse.west);
+
+    %% ── SIGREG ARROWS ───────────────────────────────────────────────────────────
+    \draw[sigarr] (fenc.south) -- (sigr_img.north);
+    \draw[sigarr] (genc.south) -- (sigr_txt.north);
+
+    %% ── INFONCE DASHED ARROWS ───────────────────────────────────────────────────
+    \draw[infoncedarr] (zhat.south) to[out=270, in=120] (infonce.north west);
+    \draw[infoncedarr] (zt.south)   to[out=270, in=60]  (infonce.north east);
+
+    %% ── TOTAL LOSS BRACE LABEL ──────────────────────────────────────────────────
+    \node[font=\scriptsize, text=green!50!black, right=0.12cm of mse, yshift=0.05cm]
+    {$+\,\lambda_\text{image}\mathcal{L}_\mathrm{SIGReg}^\text{img}
+        +\,\lambda_\text{text}\mathcal{L}_\mathrm{SIGReg}^\text{txt}$};
+
+    %% ── INFONCE VARIANT LABEL ───────────────────────────────────────────────────
+    \node[font=\scriptsize\itshape, text=dashed1, below=0.12cm of infonce]
+    {(InfoNCE variant — replaces MSE\,+\,SIGReg)};
+
+    %% ── LEGEND ──────────────────────────────────────────────────────────────────
+    %% Three items evenly spaced, centred under diagram (spans ~x=0..12)
+    \begin{scope}[shift={(0,-5.4)}]
+    \draw[darr, line width=1pt] (1.5,0) -- (2.2,0)
+        node[right, font=\scriptsize, text=black] {MoLeJEPA loss flow};
+    \draw[sigarr, line width=0.9pt] (5.5,0) -- (6.2,0)
+        node[right, font=\scriptsize, text=black] {SIGReg regularizer};
+    \draw[infoncedarr, line width=1pt] (9.3,0) -- (10.0,0)
+        node[right, font=\scriptsize, text=black] {InfoNCE variant};
+    \end{scope}
+
+    \end{tikzpicture}%
+  }
+  \caption{MoLeJEPA architecture.}
+\end{figure}

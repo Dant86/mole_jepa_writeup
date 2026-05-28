@@ -1,3 +1,22 @@
-Define $[n] \defeq \{1,\dots, n\}$. 
+Let $\mathcal{X} \subset \mathbb{R}^{d_{\mathbf{x}}}$ and  $\mathcal{Y} \subset \mathbb{R}^{d_{\mathbf{y}}}$ denote the spaces of low level pixel and token representations, respectively. We observe paired samples $\left\{(\mathbf{x}_i, \mathbf{y}_i)\right\}_{i = 1}^N \subset \mathcal{X} \times \mathcal{Y}$ and assume that for any $i$, $\mathbf{x}_i$ and $\mathbf{y}_i$ are different representations of the same thing. For example, $\mathbf{x}_i$ is a picture of a dog and $\mathbf{y}_i$ is the sentence ``A goldendoodle catching a frisbee". Motivated by this assumption, we would like to learn a pair of encoders $f_\theta: \mathcal{X} \to \mathbb{R}^d, g_\phi: \mathcal{Y} \to \mathbb{R}^d$ and a predictor $h_\psi: \mathbb{R}^d \to \mathbb{R}^d$ such that for any $i$, $h_\psi(f_\theta(\mathbf{x}_i)) \approx g_\phi(\mathbf{y}_i)$. Crucially, we make no assumptions about $f_\theta(\mathbf{x}_i), g_\phi(\mathbf{y}_j)$ for $i \neq j$. Just because two samples came from different pairs does not mean they are entirely unrelated. A reasonable starting point for a loss function would be mean squared error:
+\[
+    \mathcal{L}_{\text{MSE}} = \frac{1}{N}\sum_{i = 1}^N \left\|h_\psi(f_{\theta}(\mathbf{x}_i)) - g_\phi(\mathbf{y}_i)\right\|_2^2
+\]
+Unfortunately, na\"{i}vely optimizing with respect to this objective admits the trivial solution $f_\theta(\mathbf{x}_i) = g_\phi(\mathbf{y}_i) = \mathbf{c}$ for all $i$. This phenomenon is referred to as \textit{representation collapse}. Notably, contrastive methods such as InfoNCE entirely avoid this problem by enforcing $f_\theta(\mathbf{x}_i) \neq g_\phi(\mathbf{y}_j)$ for $i \neq j$. As mentioned earlier, we would like to sidestep such an assumption entirely. In the single modality case, \cite{balestriero2025lejepaprovablescalableselfsupervised} solve this problem by first asking: what population distribution over $\{f_\theta(\mathbf{x}_i)\}_{i = 1}^N$ minimizes worst-case risk on downstream tasks? They show that this optimal distribution is in fact isotropic Gaussian. To steer learned representations toward this distribution, the authors develop SIGReg, which is based on the Epps-Pulley test. For a set of fixed directions $\mathbb{A} \subset \mathbb{S}^{d - 1}$ and a target distribution $\mathbb{P}$, SIGReg is defined as
+\begin{align*}
+\mathcal{L}_{\text{SIGReg}}\left(f_\theta(\mathbf{x}_1), \dots, f_{\theta}(\mathbf{x}_N) \mid \mathbb{P}\right) &= \frac{1}{|\mathbb{A}|}\sum_{\mathbf{a} \in \mathbb{A}} \text{EP}\left(\mathbf{a}^\top f_\theta(\mathbf{x}_1), ..., \mathbf{a}^\top f_\theta(\mathbf{x}_N) \mid \mathbb{P}\right) \\
+\text{EP}(\mathbf{z}_1, ..., \mathbf{z}_n \mid \mathbb{P}) &= \int_{-\infty}^{\infty} \left|\widehat{\phi}(t) - \phi_{\mathbb{P}}(t)\right|^2w(t)\mathrm{d}t
+\end{align*}
+where $\widehat{\phi}(t)$ and $\phi_{\mathbb{P}}$ denote the empirical characteristic function of the population distribution and the true characteristic function of the target distribution, respectively. Aside from optimality of learned representations, it is clear that enforcing spread on the population distribution inherently prevents collapse.
 
-\PROBLEM{We need to also define tensor notation.}
+Adapting this framework, we present MoLeJEPA, which applies SIGReg to embeddings of both modalities. Namely, we apply the following objective:
+\[
+    \mathcal{L}_{\text{MoLeJEPA}} = \mathcal{L}_{\text{MSE}}(h_\psi(f_\theta(\mathbf{X})), g_\phi(\mathbf{Y})) + \lambda_{\text{image}}\mathcal{L}_{\text{SIGReg}}(f_\theta(\mathbf{X}) \mid \mathbb{P}) + \lambda_{\text{text}}\mathcal{L}_{\text{SIGReg}}(g_\phi(\mathbf{Y}) \mid \mathbb{P})
+\]
+For brevity, we use the shorthand $f_\theta(\mathbf{X}) \defeq f_\theta(\mathbf{x}_1), ..., f_\theta(\mathbf{x}_N)$ and the analogous shorthand for $g_\phi(\mathbf{Y})$ above. As we will see in section 3, separate regularizing terms $\lambda_{\text{image}}$ and $\lambda_{\text{text}}$ are important for convergence.
+
+In the definition of $\mathcal{L}_{\text{MoLeJEPA}}$ above, we intentionally leave $\mathbb{P}$ open-ended, as we would additionally like to empirically evaluate the Gaussian optimality claim in \cite{balestriero2025lejepaprovablescalableselfsupervised}. Specifically,
+\begin{itemize}
+    \item For a linear probe satisfying $\boldsymbol{\beta} = \argmin\|\mathbf{y} - \mathbf{Z}\boldsymbol{\beta}\|$, the bias and variance of $\boldsymbol{\beta}$ are minimized when $\text{Cov}(\mathbf{Z}) = \sigma^2 I$ for some $\sigma^2$. Namely, this result only relies on isotropy.
+    \item For a nonlinear probe, the authors focus their argument on kernel-based probing, in which Gaussian optimality actually does arise.
+\end{itemize}
